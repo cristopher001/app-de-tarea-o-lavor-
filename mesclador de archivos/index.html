@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+
+  <!--esto es un proyecto para aquellos que buscan asignar tareas o lavor a personas de manera eficiente-->
+
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>lista de objetos</title>"
+  <link rel="icon" type="images/jpg" href="logo 12.jpg" />
+ 
+  <style>
+    :root{
+      --bg:#0f172a;
+      --panel:#111827;
+      --card:#1f2937;
+      --card-hover:#374151;
+      --text:#e5e7eb;
+      --muted:#9ca3af;
+      --accent:#22d3ee;
+      --shadow: 0 8px 24px rgba(0,0,0,.35);
+      --radius: 18px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family: system-ui;
+      background: radial-gradient(1200px 800px at 80% -10%, #1e293b 0%, rgba(30,41,59,0) 60%), var(--bg);
+      color:var(--text);
+    }
+    header{
+      max-width:1100px; margin:32px auto 12px; padding:0 20px;
+      display:flex; align-items:center; gap:16px; flex-wrap:wrap;
+    }
+    h1{margin:0; font-size: clamp(22px, 3.8vw, 34px);}
+    .hint{color:var(--muted); font-size:14px}
+
+    .panel{
+      max-width:1100px; margin:0 auto; padding:20px; border-radius:var(--radius);
+      background:linear-gradient(180deg, rgba(34,211,238,.06), transparent 180px), var(--panel);
+      box-shadow:var(--shadow);
+    }
+
+    .lane{
+      display:flex; gap:14px; padding:14px;
+      overflow-x:auto; scroll-snap-type:x proximity;
+      scrollbar-width: thin; scrollbar-color: #475569 transparent;
+    }
+    .lane::-webkit-scrollbar{height:10px}
+    .lane::-webkit-scrollbar-thumb{background:#475569; border-radius:999px}
+
+    .card{
+      min-width:160px; max-width:220px;
+      scroll-snap-align:start; user-select:none; cursor:grab;
+      background:var(--card); border:1px solid rgba(255,255,255,.06);
+      border-radius:var(--radius); padding:16px; box-shadow:var(--shadow);
+      transition: transform .15s ease, background .15s ease;
+    }
+    .card:active{cursor:grabbing}
+    .card:hover{background:var(--card-hover)}
+    .card.dragging{opacity:.9; transform: rotate(2deg) scale(1.02);}
+
+    .card h3, .card p{
+      margin:0 0 8px;
+      font-size:14px;
+    }
+    .card h3[contenteditable], .card p[contenteditable]{
+      outline: none;
+      border:1px dashed transparent;
+      padding:2px;
+    }
+    .card h3[contenteditable]:focus, .card p[contenteditable]:focus{
+      border-color: var(--accent);
+      background: rgba(34,211,238,0.1);
+      border-radius:6px;
+    }
+
+    .toolbar{display:flex; gap:10px; align-items:center; margin:14px 0 8px;}
+    .btn{
+      border:1px solid rgba(255,255,255,.12); background:#0b1220; color:var(--text);
+      padding:10px 14px; border-radius:12px; font-weight:600; cursor:pointer;
+      box-shadow:var(--shadow);
+    }
+    .btn:hover{background:#0f1526}
+    .counter{color:var(--muted); font-size:14px}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>objetos o lavor que deben hacer </h1>
+    <span class="hint">Arrastra y haz doble clic en el texto para editar.</span>
+  </header>
+
+  <div class="panel">
+    <div class="toolbar">
+      <button class="btn" id="add">Añadir persona</button>
+      <button class="btn" id="shuffle">Mezclar</button>
+      <span class="counter" id="count"></span>
+    </div>
+
+    <div class="lane" id="lane"></div>
+  </div>
+
+  <template id="tpl-card">
+    <div class="card" draggable="true">
+      <h3 contenteditable="true">Persona</h3>
+      <p contenteditable="true">escribe aqui…</p>
+    </div>
+  </template>
+
+  <script>
+    const lane = document.getElementById('lane');
+    const addBtn = document.getElementById('add');
+    const shuffleBtn = document.getElementById('shuffle');
+    const countEl = document.getElementById('count');
+
+    const initial = Array.from({length: 5}, (_,i)=>({title:`Persona ${i+1}`}));
+
+    function render(items){
+      lane.innerHTML = '';
+      for(const it of items){
+        const node = createCard(it.title);
+        lane.appendChild(node);
+      }
+      updateCount();
+    }
+
+    function createCard(title){
+      const tpl = document.getElementById('tpl-card');
+      const el = tpl.content.firstElementChild.cloneNode(true);
+      el.querySelector('h3').textContent = title;
+
+      el.addEventListener('dragstart', e=>{
+        el.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+      });
+      el.addEventListener('dragend', ()=>{
+        el.classList.remove('dragging');
+      });
+
+      lane.addEventListener('dragover', e=>{
+        e.preventDefault();
+        const after = getDragAfterElement(lane, e.clientX);
+        const dragging = document.querySelector('.card.dragging');
+        if(!dragging) return;
+        if(after == null){
+          lane.appendChild(dragging);
+        }else{
+          lane.insertBefore(dragging, after);
+        }
+      });
+
+      return el;
+    }
+
+    function getDragAfterElement(container, x){
+      const els = [...container.querySelectorAll('.card:not(.dragging)')];
+      return els.reduce((closest, child)=>{
+        const box = child.getBoundingClientRect();
+        const offset = x - (box.left + box.width / 2);
+        if(offset < 0 && offset > closest.offset){
+          return {offset, element: child};
+        } else {
+          return closest;
+        }
+      }, {offset: Number.NEGATIVE_INFINITY}).element || null;
+    }
+
+    function updateCount(){
+      const total = lane.querySelectorAll('.card').length;
+      countEl.textContent = `Total de personas: ${total}`;
+    }
+
+    addBtn.addEventListener('click', ()=>{
+      const n = lane.querySelectorAll('.card').length + 1;
+      const el = createCard(`Persona ${n}`);
+      lane.appendChild(el); updateCount();
+      el.scrollIntoView({behavior:'smooth', inline:'start'});
+    });
+
+    shuffleBtn.addEventListener('click', ()=>{
+      const cards = Array.from(lane.children);
+      for(let i = cards.length - 1; i > 0; i--){
+        const j = Math.floor(Math.random() * (i + 1));
+        lane.appendChild(cards[j]);
+        cards.splice(j,1);
+      }
+    });
+
+    render(initial);
+  </script>
+</body>
+</html>
